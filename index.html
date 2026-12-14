@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart City Monitor</title>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-root: #0d1117;
+            --bg-panel: #161b22;
+            --bg-raised: #1c2430;
+            --bg-input: #21262d;
+            --bg-hover: #30363d;
+            --border: #30363d;
+            --border-light: #3d444d;
+            --text: #e6edf3;
+            --text-dim: #8b949e;
+            --text-faint: #6e7681;
+            --blue: #58a6ff;
+            --blue-bright: #79c0ff;
+            --cyan: #39d2c0;
+            --green: #3fb950;
+            --yellow: #d29922;
+            --red: #f85149;
+            --purple: #bc8cff;
+            --radius: 6px;
+            --radius-lg: 10px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.5);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.6);
+            --ease: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        html, body { height: 100%; overflow: hidden; }
+
+        body {
+            background: var(--bg-root);
+            display: flex;
+            flex-direction: column;
+            color: var(--text);
+            font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+            font-size: 13px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        /* ============================================================
+           TOP BAR
+           ============================================================ */
+        .top-bar {
+            height: 56px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0 1rem;
+            flex-shrink: 0;
+            z-index: 1000;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            flex-shrink: 0;
+        }
+        .logo-mark {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, var(--blue), var(--cyan));
+            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--bg-root);
+        }
+        .logo-text h1 {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text);
+            line-height: 1.2;
+        }
+        .logo-text span {
+            font-size: 0.6rem;
+            color: var(--text-faint);
+            font-family: 'IBM Plex Mono', monospace;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .top-divider {
+            width: 1px;
+            height: 24px;
+            background: var(--border);
+            flex-shrink: 0;
+        }
+
+        /* Search */
+        .search-container {
+            position: relative;
+            flex: 1;
+            max-width: 520px;
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.35rem 0.65rem;
+            transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+        }
+        .search-box:focus-within {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(88,166,255,0.15);
+        }
+        .search-box span { color: var(--text-faint); margin-right: 0.4rem; font-size: 0.85rem; }
+        .search-box input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text);
+            font-size: 0.78rem;
+            font-family: inherit;
+        }
+        .search-box input::placeholder { color: var(--text-faint); }
+        .search-box button {
+            background: transparent;
+            border: none;
+            color: var(--text-faint);
+            cursor: pointer;
+            font-size: 0.75rem;
+            padding: 0.1rem 0.25rem;
+            border-radius: 3px;
+        }
+        .search-box button:hover { color: var(--text); background: var(--bg-hover); }
+
+        .search-results {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            z-index: 2000;
+            box-shadow: var(--shadow-lg);
+        }
+        .search-results.active { display: block; }
+        .search-result-item {
+            padding: 0.55rem 0.75rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.78rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            transition: background 0.12s;
+        }
+        .search-result-item:last-child { border-bottom: none; }
+        .search-result-item:hover,
+        .search-result-item.highlighted { background: var(--bg-raised); }
+        .search-result-item .place-name { color: var(--text); font-weight: 500; }
+        .search-result-item .place-country { color: var(--text-faint); font-size: 0.68rem; }
+        .search-no-results, .search-loading { padding: 0.85rem; text-align: center; font-size: 0.75rem; }
+        .search-no-results { color: var(--text-faint); }
+        .search-loading { color: var(--blue); }
+
+        .geo-btn {
+            background: var(--blue);
+            border: none;
+            color: var(--bg-root);
+            cursor: pointer;
+            padding: 0.4rem 0.75rem;
+            border-radius: var(--radius);
+            font-size: 0.75rem;
+            font-family: inherit;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            transition: background 0.15s, transform 0.1s;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+        .geo-btn:hover { background: var(--blue-bright); }
+        .geo-btn:active { transform: scale(0.97); }
+
+        /* ============================================================
+           MAIN MAP AREA
+           ============================================================ */
+        .map-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        #map { width: 100%; height: 100%; background: var(--bg-root); }
+
+        /* ============================================================
+           FLOATING STATS — top-left cards
+           ============================================================ */
+        .stats-float {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 500;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: 220px;
+        }
+        .stat-card {
+            background: rgba(22,27,34,0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 0.65rem 0.85rem;
+            box-shadow: var(--shadow-lg);
+            min-width: 190px;
+            cursor: pointer;
+            transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+        }
+        .stat-card:hover { border-color: var(--border-light); background: rgba(28,36,48,0.96); }
+        .stat-card .stat-label {
+            font-size: 0.6rem;
+            color: var(--text-faint);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .stat-card .stat-label .chev { font-size: 0.55rem; transition: transform 0.2s; }
+        .stat-card.open .stat-label .chev { transform: rotate(180deg); }
+        .stat-card .stat-main {
+            display: flex;
+            align-items: baseline;
+            gap: 0.35rem;
+        }
+        .stat-card .stat-value {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--text);
+            line-height: 1;
+        }
+        .stat-card .stat-unit {
+            font-size: 0.68rem;
+            color: var(--text-faint);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .stat-card .stat-detail {
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            margin-top: 0.2rem;
+        }
+        .stat-card .stat-sub {
+            font-size: 0.65rem;
+            color: var(--text-faint);
+            font-family: 'IBM Plex Mono', monospace;
+            margin-top: 0.2rem;
+        }
+        .stat-card .stat-body {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s var(--ease), margin-top 0.3s var(--ease);
+        }
+        .stat-card.open .stat-body {
+            max-height: 400px;
+            margin-top: 0.6rem;
+        }
+
+        /* AQI grid */
+        .pollutant-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            margin-bottom: 0.5rem;
+        }
+        .pollutant-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.35rem 0.2rem;
+            text-align: center;
+        }
+        .pollutant-card .val {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .pollutant-card .lbl {
+            font-size: 0.5rem;
+            color: var(--text-faint);
+            text-transform: uppercase;
+            font-family: 'IBM Plex Mono', monospace;
+            letter-spacing: 0.4px;
+        }
+        .aqi-badge {
+            display: inline-block;
+            padding: 0.15rem 0.55rem;
+            border-radius: 4px;
+            font-size: 0.6rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .aqi-good { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+        .aqi-moderate { background: rgba(210,153,34,0.15); color: var(--yellow); border: 1px solid rgba(210,153,34,0.3); }
+        .aqi-unhealthy { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); }
+        .chart-container {
+            position: relative;
+            height: 90px;
+            background: var(--bg-input);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            padding: 4px;
+        }
+        .chart-container canvas { width: 100% !important; height: 100% !important; }
+
+        /* ============================================================
+           FLOATING TOP-RIGHT — weather chip
+           ============================================================ */
+        .weather-float {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 500;
+            background: rgba(22,27,34,0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 0.6rem 0.85rem;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            min-width: 180px;
+        }
+        .weather-float .w-temp {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--text);
+            line-height: 1;
+        }
+        .weather-float .w-meta { display: flex; flex-direction: column; }
+        .weather-float .w-cond { font-size: 0.78rem; font-weight: 500; color: var(--cyan); }
+        .weather-float .w-detail { font-size: 0.65rem; color: var(--text-faint); font-family: 'IBM Plex Mono', monospace; }
+
+        /* ============================================================
+           FLOATING BOTTOM TOOLBAR
+           ============================================================ */
+        .bottom-toolbar {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 600;
+            background: rgba(22,27,34,0.94);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: var(--shadow-lg);
+        }
+        .tool-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            padding: 0.45rem 0.7rem;
+            border-radius: var(--radius);
+            font-size: 0.75rem;
+            font-family: inherit;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            transition: background 0.15s, color 0.15s;
+            white-space: nowrap;
+        }
+        .tool-btn:hover { background: var(--bg-hover); color: var(--text); }
+        .tool-btn.active { background: var(--blue); color: var(--bg-root); }
+        .tool-divider {
+            width: 1px;
+            height: 24px;
+            background: var(--border);
+            margin: 0 2px;
+        }
+
+        /* Inline time slider */
+        .time-slider-inline {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0 0.5rem;
+        }
+        .time-slider-inline .play-btn {
+            background: var(--blue);
+            border: none;
+            color: var(--bg-root);
+            cursor: pointer;
+            width: 28px;
+            height: 28px;
+            border-radius: var(--radius);
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+        .time-slider-inline .play-btn:hover { background: var(--blue-bright); }
+        .time-slider-inline .play-btn.playing { background: var(--red); color: white; }
+        .time-slider-inline input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 120px;
+            height: 4px;
+            background: var(--bg-hover);
+            border-radius: 2px;
+            outline: none;
+            cursor: pointer;
+        }
+        .time-slider-inline input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--blue);
+            cursor: pointer;
+            border: 2px solid var(--bg-panel);
+        }
+        .time-slider-inline input[type=range]::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--blue);
+            border: 2px solid var(--bg-panel);
+            cursor: pointer;
+        }
+        .time-slider-inline .time-val {
+            font-size: 0.72rem;
+            font-family: 'IBM Plex Mono', monospace;
+            color: var(--text);
+            font-weight: 600;
+            min-width: 44px;
+        }
+        .time-slider-inline .time-badge {
+            font-size: 0.55rem;
+            padding: 0.1rem 0.35rem;
+            border-radius: 3px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            border: 1px solid var(--border);
+            color: var(--cyan);
+        }
+
+        /* ============================================================
+           SLIDE-UP DRAWER
+           ============================================================ */
+        .drawer {
+            position: absolute;
+            left: 50%;
+            bottom: 76px;
+            transform: translateX(-50%) translateY(20px);
+            width: calc(100% - 28px);
+            max-width: 900px;
+            max-height: calc(100% - 180px);
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            z-index: 550;
+            display: none;
+            flex-direction: column;
+            opacity: 0;
+            transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+        }
+        .drawer.open {
+            display: flex;
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .drawer-header h3 {
+            font-size: 0.75rem;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-dim);
+        }
+        .drawer-close {
+            background: transparent;
+            border: none;
+            color: var(--text-faint);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            transition: background 0.15s, color 0.15s;
+        }
+        .drawer-close:hover { background: var(--bg-hover); color: var(--text); }
+        .drawer-body {
+            padding: 1rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .drawer-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        .drawer-section-label {
+            font-size: 0.62rem;
+            color: var(--text-faint);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-weight: 600;
+            margin-bottom: 0.4rem;
+        }
+
+        .layer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.4rem;
+        }
+        .layer-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.55rem 0.7rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 0.75rem;
+            cursor: pointer;
+            user-select: none;
+            transition: border-color 0.15s, background 0.15s;
+            color: var(--text-dim);
+        }
+        .layer-toggle:hover { background: var(--bg-hover); color: var(--text); }
+        .layer-toggle.active { color: var(--text); }
+        .switch {
+            position: relative;
+            width: 30px;
+            height: 16px;
+            background: var(--bg-hover);
+            border-radius: 999px;
+            transition: background 0.2s var(--ease);
+            flex-shrink: 0;
+        }
+        .switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--text-faint);
+            transition: transform 0.2s var(--ease), background 0.2s;
+        }
+        .layer-toggle.active .switch { background: var(--blue); }
+        .layer-toggle.active .switch::after { transform: translateX(14px); background: var(--bg-root); }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.4rem;
+        }
+        .filter-item {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.73rem;
+            padding: 0.45rem 0.55rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+            color: var(--text-dim);
+        }
+        .filter-item:hover { background: var(--bg-hover); color: var(--text); }
+        .filter-item input { accent-color: var(--blue); cursor: pointer; }
+
+        /* ============================================================
+           MAP OVERLAY INFO
+           ============================================================ */
+        .map-overlay-info {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 400;
+            background: rgba(22,27,34,0.9);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 0.9rem;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            font-size: 0.68rem;
+            color: var(--text-faint);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .map-overlay-info strong { color: var(--blue); }
+
+        /* ============================================================
+           MAPLIBRE POPUP
+           ============================================================ */
+        .maplibregl-popup-content {
+            background: var(--bg-panel) !important;
+            color: var(--text) !important;
+            border-radius: var(--radius) !important;
+            border: 1px solid var(--border) !important;
+            box-shadow: var(--shadow-lg) !important;
+            padding: 0.7rem 0.85rem !important;
+            font-size: 0.75rem;
+            font-family: inherit;
+        }
+        .maplibregl-popup-content strong { color: var(--blue); }
+        .maplibregl-popup-tip {
+            border-top-color: var(--bg-panel) !important;
+            border-bottom-color: var(--bg-panel) !important;
+        }
+        .maplibregl-popup-close-button { color: var(--text-faint) !important; font-size: 1rem !important; }
+        .maplibregl-popup-close-button:hover { color: var(--text) !important; }
+
+        /* ============================================================
+           TOAST
+           ============================================================ */
+        .toast {
+            position: fixed;
+            bottom: 90px;
+            right: 18px;
+            z-index: 3000;
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--blue);
+            color: var(--text);
+            padding: 0.7rem 1rem;
+            border-radius: var(--radius);
+            font-size: 0.75rem;
+            box-shadow: var(--shadow-lg);
+            opacity: 0;
+            transform: translateY(12px);
+            transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+            pointer-events: none;
+            max-width: 300px;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.error { border-left-color: var(--red); }
+
+        /* ============================================================
+           UTILITIES
+           ============================================================ */
+        .error-msg { color: var(--red); font-size: 0.68rem; margin-top: 0.35rem; }
+        .loading {
+            display: inline-block;
+            width: 0.7rem;
+            height: 0.7rem;
+            border: 2px solid var(--border);
+            border-top-color: var(--blue);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-left: 0.3rem;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .hidden { display: none; }
+        .route-info { font-size: 0.7rem; color: var(--green); margin-top: 0.35rem; font-family: 'IBM Plex Mono', monospace; }
+        .badge-source {
+            font-size: 0.52rem;
+            padding: 0.1rem 0.35rem;
+            border-radius: 3px;
+            background: var(--bg-input);
+            color: var(--text-faint);
+            display: inline-block;
+            margin-left: 0.35rem;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .badge-source.model { color: var(--blue); border: 1px solid rgba(88,166,255,0.3); }
+        .badge-source.sim { color: var(--yellow); border: 1px solid rgba(210,153,34,0.3); }
+        .note-text { font-size: 0.62rem; color: var(--text-faint); margin-top: 0.35rem; line-height: 1.5; }
+
+        /* ============================================================
+           RESPONSIVE
+           ============================================================ */
+        @media (max-width: 900px) {
+            .search-container { max-width: 260px; }
+            .stats-float { max-width: 180px; }
+            .stat-card { min-width: 160px; }
+            .weather-float { min-width: 150px; }
+            .bottom-toolbar { padding: 0.3rem; }
+            .tool-btn { padding: 0.4rem 0.5rem; font-size: 0.7rem; }
+            .tool-btn span:not(.badge) { display: none; }
+            .time-slider-inline input[type=range] { width: 80px; }
+            .drawer-grid-2 { grid-template-columns: 1fr; }
+            .filter-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOP BAR -->
+    <header class="top-bar">
+        <div class="logo-area">
+            <div class="logo-mark">S</div>
+            <div class="logo-text">
+                <h1>Smart City Monitor</h1>
+                <span>Atmospheric Intelligence</span>
+            </div>
+        </div>
+        <div class="top-divider"></div>
+        <div class="search-container">
+            <div class="search-box">
+                <span>⌕</span>
+                <input type="text" id="searchInput" placeholder="Search any city or country..." autocomplete="off" />
+                <button id="clearSearch" title="Clear">✕</button>
+            </div>
+            <div class="search-results" id="searchResults"></div>
+        </div>
+        <button class="geo-btn" id="geoBtn">📍 Locate</button>
+    </header>
+
+    <!-- MAIN MAP AREA -->
+    <div class="map-area">
+        <div id="map"></div>
+
+        <!-- Floating weather chip -->
+        <div class="weather-float">
+            <div class="w-temp" id="tempValue">--°</div>
+            <div class="w-meta">
+                <div class="w-cond" id="weatherCondition">Loading...</div>
+                <div class="w-detail" id="weatherDetail">--</div>
+            </div>
+        </div>
+
+        <!-- Floating stats cards -->
+        <div class="stats-float">
+            <!-- AQI Card -->
+            <div class="stat-card" id="aqiCard">
+                <div class="stat-label">
+                    <span>◈ Air Quality</span>
+                    <span class="chev">▼</span>
+                </div>
+                <div class="stat-main">
+                    <span class="stat-value" id="aqiValue">--</span>
+                    <span class="stat-unit">µg/m³</span>
+                    <span class="badge-source model" id="aqiSourceBadge">MODEL</span>
+                </div>
+                <div class="stat-detail"><span class="aqi-badge" id="aqiBadge">Loading</span></div>
+                <div class="stat-body">
+                    <div class="pollutant-grid">
+                        <div class="pollutant-card"><div class="val" id="pm10Value">--</div><div class="lbl">PM10</div></div>
+                        <div class="pollutant-card"><div class="val" id="o3Value">--</div><div class="lbl">O₃</div></div>
+                        <div class="pollutant-card"><div class="val" id="no2Value">--</div><div class="lbl">NO₂</div></div>
+                        <div class="pollutant-card"><div class="val" id="so2Value">--</div><div class="lbl">SO₂</div></div>
+                        <div class="pollutant-card"><div class="val" id="coValue">--</div><div class="lbl">CO</div></div>
+                        <div class="pollutant-card"><div class="val" id="aqiStation">--</div><div class="lbl">AQI</div></div>
+                    </div>
+                    <div class="chart-container"><canvas id="aqiChart"></canvas></div>
+                    <div class="note-text" id="aqiNote">Source: Open-Meteo CAMS model.</div>
+                    <div class="error-msg" id="aqiError"></div>
+                </div>
+            </div>
+
+            <!-- Location Card -->
+            <div class="stat-card" id="locationCard">
+                <div class="stat-label">
+                    <span>◎ Location</span>
+                    <span class="chev">▼</span>
+                </div>
+                <div class="stat-main">
+                    <span class="stat-value" id="locName" style="font-size:0.9rem;">London</span>
+                </div>
+                <div class="stat-sub" id="locCoords">51.5074, -0.1278</div>
+                <div class="stat-body">
+                    <div class="note-text" style="margin-top:0;">Click anywhere on the map to inspect that location, or use the search bar above.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map hint -->
+        <div class="map-overlay-info">
+            <strong>Click facility</strong> for route · <strong>Click map</strong> for weather
+        </div>
+
+        <!-- Bottom toolbar -->
+        <div class="bottom-toolbar">
+            <button class="tool-btn" data-drawer="layersDrawer">
+                <span>◫ Layers</span>
+            </button>
+            <button class="tool-btn" data-drawer="facilitiesDrawer">
+                <span>✚ Facilities</span>
+            </button>
+            <button class="tool-btn" data-drawer="analyticsDrawer">
+                <span>◱ Analytics</span>
+            </button>
+            <div class="tool-divider"></div>
+            <div class="time-slider-inline">
+                <button class="play-btn" id="playBtn">▶</button>
+                <input type="range" id="timeSlider" min="0" max="23" value="12" step="1" />
+                <span class="time-val" id="timeLabel">12:00</span>
+                <span class="time-badge" id="timeBadge">Now</span>
+            </div>
+        </div>
+
+        <!-- Drawer: Layers -->
+        <div class="drawer" id="layersDrawer">
+            <div class="drawer-header">
+                <h3>Map Layers</h3>
+                <button class="drawer-close" data-close>✕</button>
+            </div>
+            <div class="drawer-body">
+                <div class="layer-grid">
+                    <div class="layer-toggle active" data-layer="pollution"><span>AQI Heatmap</span><div class="switch"></div></div>
+                    <div class="layer-toggle active" data-layer="trafficHeat"><span>Traffic (Sim)</span><div class="switch"></div></div>
+                    <div class="layer-toggle active" data-layer="transitVehicles"><span>Vehicles (Sim)</span><div class="switch"></div></div>
+                    <div class="layer-toggle active" data-layer="transitRoutes"><span>Routes (Sim)</span><div class="switch"></div></div>
+                    <div class="layer-toggle active" data-layer="facilities"><span>Facilities</span><div class="switch"></div></div>
+                    <div class="layer-toggle active" data-layer="buildings"><span>3D Buildings</span><div class="switch"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer: Facilities -->
+        <div class="drawer" id="facilitiesDrawer">
+            <div class="drawer-header">
+                <h3>Facilities <span id="facilitiesLoading" class="loading hidden"></span></h3>
+                <button class="drawer-close" data-close>✕</button>
+            </div>
+            <div class="drawer-body">
+                <div class="drawer-section-label">Filter by category</div>
+                <div class="filter-grid">
+                    <label class="filter-item"><input type="checkbox" class="fac-filter" value="hospital" checked> 🏥 Hospital</label>
+                    <label class="filter-item"><input type="checkbox" class="fac-filter" value="school" checked> 🏫 School</label>
+                    <label class="filter-item"><input type="checkbox" class="fac-filter" value="fire_station" checked> 🚒 Fire</label>
+                    <label class="filter-item"><input type="checkbox" class="fac-filter" value="police" checked> 🚔 Police</label>
+                    <label class="filter-item"><input type="checkbox" class="fac-filter" value="pharmacy" checked> 💊 Pharmacy</label>
+                    <label class="filter-item"><input type="checkbox" class="fac-filter" value="library" checked> 📚 Library</label>
+                </div>
+                <div class="note-text" style="margin-top:0.75rem;" id="facSourceLabel">Source: Overpass API</div>
+                <div class="error-msg" id="facilitiesError"></div>
+                <div class="route-info" id="routeInfo"></div>
+            </div>
+        </div>
+
+        <!-- Drawer: Analytics -->
+        <div class="drawer" id="analyticsDrawer">
+            <div class="drawer-header">
+                <h3>Analytics</h3>
+                <button class="drawer-close" data-close>✕</button>
+            </div>
+            <div class="drawer-body">
+                <div class="drawer-grid-2">
+                    <div>
+                        <div class="drawer-section-label">Temperature (24h)</div>
+                        <div class="chart-container" style="height:150px;"><canvas id="tempChart"></canvas></div>
+                    </div>
+                    <div>
+                        <div class="drawer-section-label">AQI History (7d)</div>
+                        <div class="chart-container" style="height:150px;"><canvas id="historyChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            const CONFIG = { overpassRadius: 2000 };
+
+            // ============================================================
+            // MAP
+            // ============================================================
+            const map = new maplibregl.Map({
+                container: 'map',
+                style: {
+                    version: 8,
+                    sources: {
+                        'osm': {
+                            type: 'raster',
+                            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                            tileSize: 256,
+                            attribution: '&copy; OpenStreetMap'
+                        }
+                    },
+                    layers: [{
+                        id: 'osm', type: 'raster', source: 'osm', minzoom: 0, maxzoom: 19,
+                        paint: { 'raster-saturation': -0.7, 'raster-brightness-min': 0.03, 'raster-brightness-max': 0.4, 'raster-contrast': 0.15 }
+                    }]
+                },
+                center: [-0.1278, 51.5074], zoom: 13, pitch: 45, bearing: -17.6, antialias: true
+            });
+            map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+            map.addControl(new maplibregl.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-left');
+
+            const state = {
+                center: { lat: 51.5074, lon: -0.1278, name: 'London' },
+                timeHour: 12, playing: false, playInterval: null,
+                layers: { pollution: true, trafficHeat: true, transitVehicles: true, transitRoutes: true, facilities: true, buildings: true },
+                transitVehicles: [], transitRoutes: [],
+                hourlyPollution: [], hourlyTraffic: [],
+                currentPopupMarker: null, userMarker: null,
+                charts: { aqi: null, temp: null, history: null },
+                activeDrawer: null
+            };
+
+            const $ = (id) => document.getElementById(id);
+            let toastTimer;
+            function showToast(msg, err = false) {
+                const t = $('toast'); t.textContent = msg;
+                t.className = 'toast show' + (err ? ' error' : '');
+                clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', 3000);
+            }
+
+            const WEATHER_CODES = {0:'Clear',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',61:'Rain',63:'Rain',65:'Rain',71:'Snow',73:'Snow',75:'Snow',80:'Showers',81:'Showers',82:'Showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
+
+            // ============================================================
+            // DRAWER + STAT CARD TOGGLES
+            // ============================================================
+            function closeAllDrawers() {
+                document.querySelectorAll('.drawer').forEach(d => d.classList.remove('open'));
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+                state.activeDrawer = null;
+            }
+
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const drawerId = btn.dataset.drawer;
+                    const drawer = $(drawerId);
+                    const isOpen = drawer.classList.contains('open');
+                    closeAllDrawers();
+                    if (!isOpen) {
+                        drawer.classList.add('open');
+                        btn.classList.add('active');
+                        state.activeDrawer = drawerId;
+                    }
+                });
+            });
+
+            document.querySelectorAll('[data-close]').forEach(el => {
+                el.addEventListener('click', closeAllDrawers);
+            });
+
+            document.querySelectorAll('.stat-card').forEach(card => {
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('.stat-body')) return;
+                    card.classList.toggle('open');
+                });
+            });
+
+            // ============================================================
+            // WEATHER
+            // ============================================================
+            async function fetchWeather(lat, lon) {
+                try {
+                    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m&timezone=auto&past_hours=24`);
+                    const d = await r.json(); const c = d.current;
+                    $('tempValue').textContent = Math.round(c.temperature_2m) + '°';
+                    $('weatherCondition').textContent = WEATHER_CODES[c.weather_code] || 'Unknown';
+                    $('weatherDetail').textContent = `Wind ${Math.round(c.wind_speed_10m)} km/h · ${c.relative_humidity_2m}% RH`;
+                    if (d.hourly && d.hourly.temperature_2m) {
+                        const temps = d.hourly.temperature_2m.slice(-24);
+                        const labels = d.hourly.time.slice(-24).map(t => t.slice(11, 16));
+                        updateChart('temp', labels, temps, '#58a6ff', 'line');
+                    }
+                } catch(e) { console.error('Weather:', e); }
+            }
+
+            // ============================================================
+            // AIR QUALITY
+            // ============================================================
+            async function fetchOpenMeteoAirQuality(lat, lon) {
+                $('aqiSourceBadge').textContent = 'MODEL';
+                $('aqiSourceBadge').className = 'badge-source model';
+                try {
+                    const hourlyVars = 'pm10,pm2_5,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,european_aqi,us_aqi';
+                    const r = await fetch(
+                        `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=${hourlyVars}&current=${hourlyVars}&timezone=auto&past_hours=24&forecast_days=1`
+                    );
+                    if (!r.ok) throw new Error('AQ API error');
+                    const d = await r.json();
+                    if (!d.current) throw new Error('No data');
+
+                    const cur = d.current;
+                    const pm25 = cur.pm2_5;
+                    if (pm25 != null) {
+                        $('aqiValue').textContent = pm25.toFixed(1);
+                        updateAQIBadge(pm25);
+                    }
+                    if (cur.pm10 != null) $('pm10Value').textContent = cur.pm10.toFixed(0);
+                    if (cur.ozone != null) $('o3Value').textContent = cur.ozone.toFixed(0);
+                    if (cur.nitrogen_dioxide != null) $('no2Value').textContent = cur.nitrogen_dioxide.toFixed(0);
+                    if (cur.sulphur_dioxide != null) $('so2Value').textContent = cur.sulphur_dioxide.toFixed(1);
+                    if (cur.carbon_monoxide != null) $('coValue').textContent = (cur.carbon_monoxide / 1000).toFixed(1);
+                    if (cur.us_aqi != null) $('aqiStation').textContent = Math.round(cur.us_aqi);
+                    else if (cur.european_aqi != null) $('aqiStation').textContent = Math.round(cur.european_aqi);
+
+                    if (d.hourly && d.hourly.time && d.hourly.pm2_5) {
+                        const times = d.hourly.time.slice(-24);
+                        const pm25Vals = d.hourly.pm2_5.slice(-24);
+                        const labels = times.map(t => t.slice(11, 16));
+                        updateChart('aqi', labels, pm25Vals, '#39d2c0', 'bar');
+                    }
+                    $('aqiNote').textContent = 'Source: Open-Meteo CAMS model forecast.';
+                    $('aqiError').textContent = '';
+                } catch (err) {
+                    $('aqiError').textContent = err.message;
+                    $('aqiSourceBadge').textContent = 'ERR';
+                    $('aqiSourceBadge').className = 'badge-source sim';
+                }
+            }
+
+            function updateAQIBadge(pm25) {
+                const badge = $('aqiBadge');
+                if (pm25 <= 12) { badge.textContent = 'Good'; badge.className = 'aqi-badge aqi-good'; }
+                else if (pm25 <= 35) { badge.textContent = 'Moderate'; badge.className = 'aqi-badge aqi-moderate'; }
+                else { badge.textContent = 'Unhealthy'; badge.className = 'aqi-badge aqi-unhealthy'; }
+            }
+
+            // ============================================================
+            // CHARTS
+            // ============================================================
+            function updateChart(type, labels, data, color, chartType) {
+                const canvasId = type === 'aqi' ? 'aqiChart' : type === 'temp' ? 'tempChart' : 'historyChart';
+                const canvas = $(canvasId);
+                if (!canvas) return;
+                if (state.charts[type]) state.charts[type].destroy();
+                state.charts[type] = new Chart(canvas.getContext('2d'), {
+                    type: chartType || 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            borderColor: color,
+                            backgroundColor: color + '30',
+                            fill: chartType === 'line',
+                            tension: 0.35,
+                            pointRadius: 0,
+                            borderWidth: 1.5,
+                            barPercentage: 0.7
+                        }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { ticks: { color: '#6e7681', font: { size: 8, family: 'IBM Plex Mono' }, maxTicksLimit: 5 }, grid: { display: false } },
+                            y: { ticks: { color: '#6e7681', font: { size: 8, family: 'IBM Plex Mono' } }, grid: { color: 'rgba(48,54,61,0.5)' } }
+                        }
+                    }
+                });
+            }
+
+            // ============================================================
+            // FACILITIES
+            // ============================================================
+            async function fetchFacilities(lat, lon, radius) {
+                $('facilitiesLoading').classList.remove('hidden'); $('facilitiesError').textContent = '';
+                const r = radius || CONFIG.overpassRadius;
+                const checks = document.querySelectorAll('.fac-filter:checked');
+                const types = Array.from(checks).map(c => c.value);
+                if (!types.length) { $('facilitiesLoading').classList.add('hidden'); return; }
+                const filters = types.map(t => `node["amenity"="${t}"](around:${r},${lat},${lon});way["amenity"="${t}"](around:${r},${lat},${lon});`).join('\n');
+                const query = `[out:json][timeout:25];(${filters});out center 80;`;
+
+                try {
+                    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(query) });
+                    if (!res.ok) throw new Error('Overpass error');
+                    const data = await res.json();
+                    const elements = data.elements || [];
+                    $('facSourceLabel').textContent = `Source: Overpass (${elements.length} found)`;
+
+                    const features = elements.map(el => {
+                        const lat2 = el.lat || (el.center && el.center.lat);
+                        const lon2 = el.lon || (el.center && el.center.lon);
+                        if (!lat2 || !lon2) return null;
+                        return {
+                            type: 'Feature',
+                            properties: {
+                                id: el.id,
+                                name: el.tags?.name || 'Unnamed',
+                                type: el.tags?.amenity || 'facility',
+                                address: [el.tags?.['addr:street'], el.tags?.['addr:housenumber']].filter(Boolean).join(' ') || ''
+                            },
+                            geometry: { type: 'Point', coordinates: [lon2, lat2] }
+                        };
+                    }).filter(Boolean);
+                    updateFacilitiesLayer(features);
+                } catch (err) {
+                    $('facilitiesError').textContent = 'Overpass unavailable';
+                } finally { $('facilitiesLoading').classList.add('hidden'); }
+            }
+
+            function updateFacilitiesLayer(features) {
+                const geojson = { type: 'FeatureCollection', features };
+                if (map.getSource('facilities')) { map.getSource('facilities').setData(geojson); return; }
+                map.addSource('facilities', { type: 'geojson', data: geojson, cluster: true, clusterMaxZoom: 14, clusterRadius: 50 });
+                map.addLayer({
+                    id: 'fac-clusters', type: 'circle', source: 'facilities', filter: ['has', 'point_count'],
+                    paint: {
+                        'circle-color': ['step', ['get', 'point_count'], '#58a6ff', 10, '#d29922', 30, '#f85149'],
+                        'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 30, 22],
+                        'circle-stroke-width': 2, 'circle-stroke-color': '#0d1117', 'circle-opacity': 0.9
+                    }
+                });
+                map.addLayer({
+                    id: 'fac-cluster-count', type: 'symbol', source: 'facilities', filter: ['has', 'point_count'],
+                    layout: { 'text-field': '{point_count_abbreviated}', 'text-size': 10, 'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'] },
+                    paint: { 'text-color': '#0d1117' }
+                });
+                map.addLayer({
+                    id: 'fac-point', type: 'circle', source: 'facilities', filter: ['!', ['has', 'point_count']],
+                    paint: { 'circle-color': '#58a6ff', 'circle-radius': 5, 'circle-stroke-width': 2, 'circle-stroke-color': '#0d1117' }
+                });
+                map.addLayer({
+                    id: 'fac-label', type: 'symbol', source: 'facilities', filter: ['!', ['has', 'point_count']],
+                    layout: { 'text-field': ['get', 'name'], 'text-size': 9, 'text-offset': [0, 1], 'text-anchor': 'top' },
+                    paint: { 'text-halo-color': '#0d1117', 'text-halo-width': 1, 'text-color': '#e6edf3' }
+                });
+
+                map.on('click', 'fac-point', (e) => {
+                    const f = e.features[0]; const p = f.properties; const coords = f.geometry.coordinates;
+                    new maplibregl.Popup({ offset: 10 }).setLngLat(coords)
+                        .setHTML(`<strong>${p.name}</strong><br>${p.type}<br><span style="color:#6e7681;">${p.address || 'No address'}</span>`).addTo(map);
+                    if (state.userLocation) drawRoute(state.userLocation, { lat: coords[1], lon: coords[0] });
+                });
+                map.on('mouseenter', 'fac-point', () => map.getCanvas().style.cursor = 'pointer');
+                map.on('mouseleave', 'fac-point', () => map.getCanvas().style.cursor = '');
+            }
+
+            // ============================================================
+            // GEOLOCATION & ROUTING
+            // ============================================================
+            function getLocation() {
+                if (!navigator.geolocation) { showToast('Geolocation unsupported', true); return; }
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        const { latitude, longitude } = pos.coords;
+                        state.userLocation = { lat: latitude, lon: longitude };
+                        showToast(`📍 ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`);
+                        if (state.userMarker) state.userMarker.remove();
+                        state.userMarker = new maplibregl.Marker({ color: '#58a6ff' }).setLngLat([longitude, latitude]).addTo(map);
+                        map.flyTo({ center: [longitude, latitude], zoom: 14 });
+                        fetchFacilities(latitude, longitude, 3000);
+                    },
+                    (err) => showToast('Location error: ' + err.message, true),
+                    { enableHighAccuracy: true, timeout: 10000 }
+                );
+            }
+
+            async function drawRoute(from, to) {
+                if (!from || !to) return;
+                $('routeInfo').textContent = 'Calculating route...';
+                try {
+                    const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`;
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error('OSRM error');
+                    const data = await res.json();
+                    if (!data.routes || !data.routes[0]) throw new Error('No route');
+                    const route = data.routes[0];
+                    $('routeInfo').textContent = `🚗 ${(route.distance/1000).toFixed(1)} km · ~${Math.round(route.duration/60)} min`;
+                    if (map.getLayer('route-line')) { map.removeLayer('route-line'); map.removeSource('route'); }
+                    map.addSource('route', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: route.geometry } });
+                    map.addLayer({
+                        id: 'route-line', type: 'line', source: 'route',
+                        paint: { 'line-color': '#58a6ff', 'line-width': 4, 'line-opacity': 0.9 }
+                    }, 'fac-point');
+                    const coords = route.geometry.coordinates;
+                    const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
+                    map.fitBounds(bounds, { padding: 60 });
+                } catch (err) { $('routeInfo').textContent = 'Routing unavailable'; }
+            }
+
+            // ============================================================
+            // HEATMAPS
+            // ============================================================
+            function generateHeatPoints(centerLat, centerLon, count, spread, base) {
+                const pts = [];
+                for (let i = 0; i < count; i++) {
+                    pts.push([centerLon + (Math.random() - 0.5) * spread, centerLat + (Math.random() - 0.5) * spread, Math.min(1, Math.max(0.1, base + (Math.random() - 0.5) * 0.6))]);
+                }
+                return pts;
+            }
+
+            function regenerateHeatData() {
+                const { lat, lon } = state.center;
+                state.hourlyPollution = []; state.hourlyTraffic = [];
+                for (let h = 0; h < 24; h++) {
+                    const rush = (h >= 7 && h <= 9) || (h >= 17 && h <= 19) ? 0.3 : 0;
+                    state.hourlyPollution.push(generateHeatPoints(lat, lon, 180, 0.06, 0.35 + rush));
+                    state.hourlyTraffic.push(generateHeatPoints(lat, lon, 150, 0.06, 0.25 + rush));
+                }
+            }
+
+            function addHeatLayer(sourceId, layerId, colorRamp) {
+                const data = sourceId === 'pollution' ? state.hourlyPollution[state.timeHour] : state.hourlyTraffic[state.timeHour];
+                const geojson = { type: 'FeatureCollection', features: (data || []).map(p => ({ type: 'Feature', properties: { intensity: p[2] }, geometry: { type: 'Point', coordinates: [p[0], p[1]] } })) };
+                if (map.getSource(sourceId)) { map.getSource(sourceId).setData(geojson); return; }
+                map.addSource(sourceId, { type: 'geojson', data: geojson });
+                map.addLayer({
+                    id: layerId, type: 'heatmap', source: sourceId, maxzoom: 18,
+                    paint: {
+                        'heatmap-weight': ['get', 'intensity'],
+                        'heatmap-intensity': 1.1,
+                        'heatmap-radius': { stops: [[0, 6], [10, 25], [15, 45]] },
+                        'heatmap-opacity': 0.65,
+                        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,255,0)', 0.2, colorRamp[0], 0.4, colorRamp[1], 0.6, colorRamp[2], 0.8, colorRamp[3], 1.0, colorRamp[4]]
+                    }
+                });
+            }
+
+            function updateHeatLayers() {
+                if (map.getSource('pollution')) map.getSource('pollution').setData({ type: 'FeatureCollection', features: (state.hourlyPollution[state.timeHour] || []).map(p => ({ type: 'Feature', properties: { intensity: p[2] }, geometry: { type: 'Point', coordinates: [p[0], p[1]] } })) });
+                if (map.getSource('traffic')) map.getSource('traffic').setData({ type: 'FeatureCollection', features: (state.hourlyTraffic[state.timeHour] || []).map(p => ({ type: 'Feature', properties: { intensity: p[2] }, geometry: { type: 'Point', coordinates: [p[0], p[1]] } })) });
+            }
+
+            // ============================================================
+            // 3D BUILDINGS
+            // ============================================================
+            function generateBuildingsGeoJSON() {
+                const { lat, lon } = state.center;
+                const features = []; const grid = 10, spacing = 0.0008;
+                const startLat = lat - (grid / 2) * spacing, startLon = lon - (grid / 2) * spacing;
+                for (let i = 0; i < grid; i++) for (let j = 0; j < grid; j++) {
+                    if (Math.random() < 0.25) continue;
+                    const bLat = startLat + i * spacing, bLon = startLon + j * spacing;
+                    const hw = spacing * 0.0002, hh = spacing * 0.0002;
+                    features.push({
+                        type: 'Feature',
+                        properties: { height: 15 + Math.random() * 90, min_height: Math.random() < 0.3 ? 5 : 0, color: ['#30363d', '#3d444d', '#21262d'][Math.floor(Math.random() * 3)] },
+                        geometry: { type: 'Polygon', coordinates: [[[bLon - hw, bLat - hh], [bLon + hw, bLat - hh], [bLon + hw, bLat + hh], [bLon - hw, bLat + hh], [bLon - hw, bLat - hh]]] }
+                    });
+                }
+                return { type: 'FeatureCollection', features };
+            }
+
+            function add3DBuildings() {
+                if (map.getLayer('3d-buildings')) return;
+                map.addSource('buildings', { type: 'geojson', data: generateBuildingsGeoJSON() });
+                map.addLayer({
+                    id: '3d-buildings', type: 'fill-extrusion', source: 'buildings', minzoom: 12,
+                    paint: {
+                        'fill-extrusion-color': ['get', 'color'],
+                        'fill-extrusion-height': ['get', 'height'],
+                        'fill-extrusion-base': ['get', 'min_height'],
+                        'fill-extrusion-opacity': 0.75
+                    }
+                });
+            }
+
+            // ============================================================
+            // TRANSIT (simulated)
+            // ============================================================
+            function generateTransit() {
+                const { lat, lon } = state.center;
+                state.transitVehicles = [];
+                for (let i = 0; i < 30; i++) {
+                    state.transitVehicles.push({ lat: lat + (Math.random() - 0.5) * 0.08, lon: lon + (Math.random() - 0.5) * 0.08, icon: ['🚌', '🚇', '🚊'][Math.floor(Math.random() * 3)], label: 'T-' + i });
+                }
+                state.transitRoutes = [
+                    { color: '#58a6ff', coords: [[lon - 0.04, lat], [lon, lat + 0.03], [lon + 0.04, lat - 0.01]] },
+                    { color: '#3fb950', coords: [[lon - 0.03, lat - 0.02], [lon + 0.03, lat + 0.01], [lon + 0.01, lat - 0.03], [lon - 0.03, lat - 0.02]] }
+                ];
+            }
+
+            function addTransitLayers() {
+                if (!map.getSource('transit-routes')) {
+                    map.addSource('transit-routes', { type: 'geojson', data: { type: 'FeatureCollection', features: state.transitRoutes.map(r => ({ type: 'Feature', properties: { color: r.color }, geometry: { type: 'LineString', coordinates: r.coords } })) } });
+                    map.addLayer({ id: 'transit-routes-layer', type: 'line', source: 'transit-routes', paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.4, 'line-dasharray': [2, 2] } });
+                }
+                if (!map.getSource('transit-vehicles')) {
+                    map.addSource('transit-vehicles', { type: 'geojson', data: { type: 'FeatureCollection', features: state.transitVehicles.map(v => ({ type: 'Feature', properties: { icon: v.icon, label: v.label }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } })) } });
+                    map.addLayer({ id: 'transit-vehicles-layer', type: 'circle', source: 'transit-vehicles', paint: { 'circle-color': '#58a6ff', 'circle-radius': 4, 'circle-stroke-width': 2, 'circle-stroke-color': '#0d1117' } });
+                    map.addLayer({ id: 'transit-labels', type: 'symbol', source: 'transit-vehicles', layout: { 'text-field': ['get', 'icon'], 'text-size': 10, 'text-offset': [0, -1], 'text-anchor': 'top' }, paint: { 'text-halo-color': '#0d1117', 'text-halo-width': 1 } });
+                }
+            }
+
+            // ============================================================
+            // TIME SLIDER
+            // ============================================================
+            function updateTimeLabel(h) {
+                $('timeLabel').textContent = `${String(h).padStart(2, '0')}:00`;
+                const now = new Date().getHours();
+                const b = $('timeBadge');
+                if (h === now) { b.textContent = 'Now'; b.style.color = '#3fb950'; }
+                else if (h < now) { b.textContent = 'Past'; b.style.color = '#d29922'; }
+                else { b.textContent = 'Fcst'; b.style.color = '#58a6ff'; }
+            }
+
+            $('timeSlider').addEventListener('input', (e) => {
+                state.timeHour = parseInt(e.target.value);
+                updateTimeLabel(state.timeHour);
+                updateHeatLayers();
+            });
+
+            $('playBtn').addEventListener('click', () => {
+                state.playing = !state.playing;
+                const btn = $('playBtn');
+                if (state.playing) {
+                    btn.textContent = '⏸'; btn.classList.add('playing');
+                    state.playInterval = setInterval(() => {
+                        state.timeHour = (state.timeHour + 1) % 24;
+                        $('timeSlider').value = state.timeHour;
+                        updateTimeLabel(state.timeHour);
+                        updateHeatLayers();
+                    }, 600);
+                } else {
+                    btn.textContent = '▶'; btn.classList.remove('playing');
+                    clearInterval(state.playInterval);
+                }
+            });
+
+            // ============================================================
+            // LAYER TOGGLES
+            // ============================================================
+            document.querySelectorAll('.layer-toggle').forEach(el => {
+                el.addEventListener('click', () => {
+                    const layer = el.dataset.layer;
+                    state.layers[layer] = !state.layers[layer];
+                    el.classList.toggle('active', state.layers[layer]);
+                    const vis = state.layers[layer] ? 'visible' : 'none';
+                    if (layer === 'pollution' && map.getLayer('pollution-heat')) map.setLayoutProperty('pollution-heat', 'visibility', vis);
+                    if (layer === 'trafficHeat' && map.getLayer('traffic-heat')) map.setLayoutProperty('traffic-heat', 'visibility', vis);
+                    if (layer === 'transitVehicles') ['transit-vehicles-layer', 'transit-labels'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis); });
+                    if (layer === 'transitRoutes' && map.getLayer('transit-routes-layer')) map.setLayoutProperty('transit-routes-layer', 'visibility', vis);
+                    if (layer === 'facilities') ['fac-clusters', 'fac-cluster-count', 'fac-point', 'fac-label'].forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis); });
+                    if (layer === 'buildings' && map.getLayer('3d-buildings')) map.setLayoutProperty('3d-buildings', 'visibility', vis);
+                });
+            });
+
+            // ============================================================
+            // MAP CLICK
+            // ============================================================
+            map.on('click', async (e) => {
+                const features = map.queryRenderedFeatures(e.point, { layers: ['fac-point', 'fac-clusters', 'transit-vehicles-layer'].filter(id => map.getLayer(id)) });
+                if (features.length) return;
+                const { lat, lng } = e.lngLat;
+                if (state.currentPopupMarker) state.currentPopupMarker.remove();
+                const marker = new maplibregl.Marker({ color: '#58a6ff' }).setLngLat([lng, lat]).addTo(map);
+                marker.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML('<div style="color:#6e7681;">Loading...</div>'));
+                marker.togglePopup();
+                state.currentPopupMarker = marker;
+                try {
+                    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`);
+                    const d = await r.json(); const c = d.current;
+                    marker.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML(`<strong>${lat.toFixed(3)}, ${lng.toFixed(3)}</strong><br>🌡️ ${Math.round(c.temperature_2m)}°C — ${WEATHER_CODES[c.weather_code] || ''}<br>💨 ${Math.round(c.wind_speed_10m)} km/h`));
+                    $('tempValue').textContent = Math.round(c.temperature_2m) + '°';
+                    $('weatherCondition').textContent = WEATHER_CODES[c.weather_code] || '';
+                    $('weatherDetail').textContent = `Wind ${Math.round(c.wind_speed_10m)} km/h`;
+                } catch(e) { marker.setPopup(new maplibregl.Popup({ offset: 25 }).setHTML('<div style="color:#f85149;">Failed</div>')); }
+            });
+            map.getCanvas().style.cursor = 'crosshair';
+
+            // ============================================================
+            // LOAD MAP
+            // ============================================================
+            map.on('load', () => {
+                regenerateHeatData();
+                generateTransit();
+                addHeatLayer('pollution', 'pollution-heat', ['rgba(88,166,255,0.6)', 'rgba(57,210,192,0.8)', 'rgba(210,153,34,0.9)', 'rgba(248,81,73,0.95)', 'rgba(188,140,255,1)']);
+                addHeatLayer('traffic', 'traffic-heat', ['rgba(63,185,80,0.5)', 'rgba(210,153,34,0.7)', 'rgba(248,81,73,0.85)', 'rgba(220,38,38,0.95)', 'rgba(127,29,29,1)']);
+                addTransitLayers();
+                add3DBuildings();
+                state.timeHour = new Date().getHours();
+                $('timeSlider').value = state.timeHour;
+                updateTimeLabel(state.timeHour);
+                fetchWeather(state.center.lat, state.center.lon);
+                fetchOpenMeteoAirQuality(state.center.lat, state.center.lon);
+                fetchFacilities(state.center.lat, state.center.lon, 2000);
+                const histLabels = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+                const histVals = [32, 45, 28, 55, 42, 38, 50];
+                updateChart('history', histLabels, histVals, '#bc8cff', 'bar');
+                setInterval(() => {
+                    if (document.hidden || !map.getSource('transit-vehicles')) return;
+                    state.transitVehicles = state.transitVehicles.map(v => ({ ...v, lat: v.lat + (Math.random() - 0.5) * 0.0003, lon: v.lon + (Math.random() - 0.5) * 0.0003 }));
+                    map.getSource('transit-vehicles').setData({ type: 'FeatureCollection', features: state.transitVehicles.map(v => ({ type: 'Feature', properties: { icon: v.icon, label: v.label }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } })) });
+                }, 4000);
+            });
+
+            // ============================================================
+            // SEARCH
+            // ============================================================
+            let searchTimer, highlighted = -1, results = [];
+
+            async function doSearch(q) {
+                if (!q || q.length < 2) { $('searchResults').classList.remove('active'); return; }
+                $('searchResults').innerHTML = '<div class="search-loading">Searching...</div>';
+                $('searchResults').classList.add('active');
+                try {
+                    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en`);
+                    const d = await r.json(); results = d.results || [];
+                    if (!results.length) { $('searchResults').innerHTML = '<div class="search-no-results">No results</div>'; return; }
+                    $('searchResults').innerHTML = results.map((r, i) => `
+                        <div class="search-result-item" data-i="${i}">
+                            <div>
+                                <div class="place-name">${r.name}${r.admin1 ? ', ' + r.admin1 : ''}</div>
+                                <div class="place-country">${r.country || ''}</div>
+                            </div>
+                            <div style="color:var(--cyan);font-size:0.63rem;font-family:'IBM Plex Mono',monospace;">${r.latitude.toFixed(2)}°, ${r.longitude.toFixed(2)}°</div>
+                        </div>
+                    `).join('');
+                    $('searchResults').querySelectorAll('.search-result-item').forEach(el => el.addEventListener('click', () => selectResult(parseInt(el.dataset.i))));
+                } catch(e) { $('searchResults').innerHTML = '<div class="search-no-results">Search failed</div>'; }
+            }
+
+            function selectResult(i) {
+                const r = results[i]; if (!r) return;
+                $('searchInput').value = r.name + (r.country ? ', ' + r.country : '');
+                $('searchResults').classList.remove('active');
+                loadCity(r.latitude, r.longitude, r.name);
+            }
+
+            $('searchInput').addEventListener('input', e => { clearTimeout(searchTimer); searchTimer = setTimeout(() => doSearch(e.target.value), 350); });
+            $('searchInput').addEventListener('keydown', e => {
+                const items = $('searchResults').querySelectorAll('.search-result-item'); if (!items.length) return;
+                if (e.key === 'ArrowDown') { e.preventDefault(); highlighted = Math.min(highlighted + 1, items.length - 1); items.forEach((el, i) => el.classList.toggle('highlighted', i === highlighted)); }
+                if (e.key === 'ArrowUp') { e.preventDefault(); highlighted = Math.max(highlighted - 1, 0); items.forEach((el, i) => el.classList.toggle('highlighted', i === highlighted)); }
+                if (e.key === 'Enter') { e.preventDefault(); if (highlighted >= 0 && results[highlighted]) selectResult(highlighted); else if (results[0]) selectResult(0); }
+            });
+            document.addEventListener('click', e => { if (!e.target.closest('.search-container')) $('searchResults').classList.remove('active'); });
+            $('clearSearch').addEventListener('click', () => { $('searchInput').value = ''; $('searchResults').classList.remove('active'); $('searchInput').focus(); });
+
+            // ============================================================
+            // LOAD CITY
+            // ============================================================
+            function loadCity(lat, lon, name) {
+                state.center = { lat, lon, name };
+                regenerateHeatData(); generateTransit(); updateHeatLayers();
+                if (map.getSource('transit-vehicles')) map.getSource('transit-vehicles').setData({ type: 'FeatureCollection', features: state.transitVehicles.map(v => ({ type: 'Feature', properties: { icon: v.icon, label: v.label }, geometry: { type: 'Point', coordinates: [v.lon, v.lat] } })) });
+                if (map.getSource('transit-routes')) map.getSource('transit-routes').setData({ type: 'FeatureCollection', features: state.transitRoutes.map(r => ({ type: 'Feature', properties: { color: r.color }, geometry: { type: 'LineString', coordinates: r.coords } })) });
+                if (map.getSource('buildings')) map.getSource('buildings').setData(generateBuildingsGeoJSON());
+                map.flyTo({ center: [lon, lat], zoom: 13, pitch: 45, bearing: -17.6, duration: 2000 });
+                $('locName').textContent = name;
+                $('locCoords').textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                fetchWeather(lat, lon);
+                fetchOpenMeteoAirQuality(lat, lon);
+                fetchFacilities(lat, lon, 2000);
+                if (map.getLayer('route-line')) { map.removeLayer('route-line'); map.removeSource('route'); }
+                $('routeInfo').textContent = '';
+            }
+
+            $('geoBtn').addEventListener('click', getLocation);
+            document.querySelectorAll('.fac-filter').forEach(cb => cb.addEventListener('change', () => fetchFacilities(state.center.lat, state.center.lon, 2000)));
+        })();
+    </script>
+</body>
+</html>
